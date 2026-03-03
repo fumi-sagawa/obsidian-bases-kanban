@@ -141,19 +141,11 @@ export class KanbanView extends BasesView {
 			
 		// Column header
 		const headerEl = columnEl.createDiv({ cls: 'bases-kanban-column-header' });
-		
-		// Left side: title and count
-		const headerLeftEl = headerEl.createDiv({ cls: 'bases-kanban-header-left' });
-		const titleEl = headerLeftEl.createEl('h3', { text: columnName });
+		const titleEl = headerEl.createEl('h3', { text: columnName });
 		
 		if (isNoValueColumn) {
 			titleEl.addClass('bases-kanban-no-value-title');
 		}
-		
-		headerLeftEl.createEl('span', { 
-			text: `${group.entries.length}`,
-			cls: 'bases-kanban-column-count'
-		});
 
 		// Cards container
 		const cardsEl = columnEl.createDiv({ cls: 'bases-kanban-cards' });

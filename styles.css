@@ -10,7 +10,6 @@ body {
 	--kanban-column-bg: var(--background-secondary);
 	--kanban-card-bg: var(--background-primary);
 	--kanban-card-border: var(--background-modifier-border);
-	--kanban-header-color: var(--text-muted);
 }
 
 /* Main container - no vertical overflow, only horizontal */
@@ -60,19 +59,11 @@ body {
 .bases-kanban-column-header {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-start;
 	padding: var(--size-4-3) var(--size-4-4);
 	background-color: var(--kanban-column-bg);
 	border-radius: var(--radius-m) var(--radius-m) 0 0;
 	flex-shrink: 0;
-}
-
-.bases-kanban-header-left {
-	display: flex;
-	align-items: center;
-	gap: var(--size-4-2);
-	min-width: 0;
-	flex: 1;
 }
 
 .bases-kanban-column-header h3 {
@@ -88,15 +79,6 @@ body {
 .bases-kanban-no-value-title {
 	color: var(--text-muted);
 	font-style: italic;
-}
-
-.bases-kanban-column-count {
-	font-size: var(--font-ui-smaller);
-	color: var(--kanban-header-color);
-	background-color: var(--background-modifier-hover);
-	padding: 2px 8px;
-	border-radius: var(--radius-s);
-	flex-shrink: 0;
 }
 
 /* Cards container - scrolls independently */
