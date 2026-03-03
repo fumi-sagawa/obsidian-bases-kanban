@@ -144,7 +144,7 @@ body {
 	border: 1px solid var(--kanban-card-border);
 	border-radius: var(--radius-s);
 	padding: var(--size-4-2) var(--size-4-3);
-	cursor: pointer;
+	cursor: grab;
 	transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
@@ -342,34 +342,6 @@ body {
 
 /* ==================== Drag & Drop Styles ==================== */
 
-/* Drag handle in column header */
-.bases-kanban-drag-handle {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 16px;
-	height: 16px;
-	--icon-size: 14px;
-	color: var(--text-faint);
-	opacity: 0;
-	cursor: grab;
-	transition: opacity 0.15s ease, color 0.15s ease;
-	flex-shrink: 0;
-	margin-right: var(--size-2-1);
-}
-
-.bases-kanban-column-header:hover .bases-kanban-drag-handle {
-	opacity: 1;
-}
-
-.bases-kanban-drag-handle:hover {
-	color: var(--text-muted);
-}
-
-.bases-kanban-drag-handle:active {
-	cursor: grabbing;
-}
-
 /* Draggable elements */
 .bases-kanban-draggable {
 	cursor: grab;
@@ -386,19 +358,8 @@ body {
 	box-shadow: var(--shadow-l);
 }
 
-.bases-kanban-column.bases-kanban-dragging {
-	background-color: var(--background-secondary-alt);
-}
-
 .bases-kanban-card.bases-kanban-dragging {
 	background-color: var(--background-primary-alt);
-}
-
-/* Drag over state for columns */
-.bases-kanban-column.bases-kanban-drag-over {
-	background-color: var(--background-modifier-hover);
-	outline: 2px dashed var(--interactive-accent);
-	outline-offset: -2px;
 }
 
 /* Cards container drop zone active */
@@ -407,53 +368,6 @@ body {
 	outline: 2px dashed var(--interactive-accent);
 	outline-offset: -4px;
 	border-radius: var(--radius-s);
-}
-
-/* Drop indicator line */
-.bases-kanban-drop-indicator {
-	position: absolute;
-	background-color: var(--interactive-accent);
-	border-radius: 2px;
-	pointer-events: none;
-	z-index: 100;
-	transition: top 0.1s ease, left 0.1s ease;
-	display: none;
-	/* Positioning via CSS custom properties */
-	top: var(--indicator-top);
-	left: var(--indicator-left);
-	width: var(--indicator-width);
-	height: var(--indicator-height);
-}
-
-.bases-kanban-drop-indicator.is-visible {
-	display: block;
-}
-
-/* Column drop indicator - vertical line */
-.bases-kanban-drop-indicator-column {
-	width: 4px;
-	box-shadow: 0 0 8px var(--interactive-accent);
-}
-
-/* Card drop indicator - horizontal line */
-.bases-kanban-drop-indicator-card {
-	height: 4px;
-	box-shadow: 0 0 8px var(--interactive-accent);
-}
-
-/* Make board position relative for absolute positioning of drop indicator */
-.bases-kanban-board {
-	position: relative;
-}
-
-/* Make cards container position relative for card drop indicators */
-.bases-kanban-cards {
-	position: relative;
-}
-
-/* Card draggable cursor */
-.bases-kanban-card {
-	cursor: grab;
 }
 
 .bases-kanban-card:active {
@@ -466,25 +380,7 @@ body {
 }
 
 /* Smooth transitions for cards and columns moving */
-.bases-kanban-column {
-	transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
 .bases-kanban-card {
 	transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease,
 		border-color 0.15s ease;
-}
-
-/* Highlight effect when card/column is dropped */
-@keyframes kanban-drop-highlight {
-	0% {
-		box-shadow: 0 0 0 3px var(--interactive-accent);
-	}
-	100% {
-		box-shadow: none;
-	}
-}
-
-.bases-kanban-just-dropped {
-	animation: kanban-drop-highlight 0.5s ease-out;
 }

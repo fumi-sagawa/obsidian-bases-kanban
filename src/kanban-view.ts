@@ -37,7 +37,6 @@ export class KanbanView extends BasesView {
 
 	private groupByProperty: string | null = null;
 	private dragDropManager: DragDropManager;
-	private currentGroups: BasesEntryGroup[] = [];
 
 	constructor(controller: QueryController, scrollEl: HTMLElement, plugin: BasesKanbanPlugin) {
 		super(controller);
@@ -46,13 +45,8 @@ export class KanbanView extends BasesView {
 		this.containerEl = scrollEl.createDiv({ cls: 'bases-kanban-container' });
 
 		// Initialize drag & drop manager with callbacks
-		this.dragDropManager = new DragDropManager(this.app, {
-			onColumnReorder: (newOrder) => this.handleColumnReorder(newOrder),
+		this.dragDropManager = new DragDropManager({
 			onCardMoveToColumn: (file, newValue) => this.handleCardMoveToColumn(file, newValue),
-			onCardReorder: (file, columnName, targetIndex) => this.handleCardReorder(file, columnName, targetIndex),
-			getColumnNames: () => this.getCurrentColumnNames(),
-			getGroupByProperty: () => this.getGroupByPropertyFromConfig(),
-			getSortProperty: () => this.getSortPropertyFromConfig(),
 		});
 	}
 
@@ -95,27 +89,23 @@ export class KanbanView extends BasesView {
 		// Detect the groupBy property from the data (uses Bases groupBy configuration)
 		this.groupByProperty = this.detectGroupByProperty(groupedData);
 
-		// Sort groups by saved column order
-		const sortedGroups = this.sortGroupsByColumnOrder(groupedData);
-		this.currentGroups = sortedGroups;
-
 		// Render the kanban board
 		const boardEl = this.containerEl.createDiv({ cls: 'bases-kanban-board' });
 
 		// Initialize drag & drop for this board
 		this.dragDropManager.initBoard(boardEl);
 
-		// Render columns with their index for drag & drop
-		sortedGroups.forEach((group, columnIndex) => {
-			this.renderColumn(boardEl, group, columnIndex);
+		// Render columns in the same order as Bases grouped data
+		groupedData.forEach((group) => {
+			this.renderColumn(boardEl, group);
 		});
 
 		// Add the "Add Column" button at the end
 		this.renderAddColumnButton(boardEl);
 	}
 
-	private renderColumn(boardEl: HTMLElement, group: BasesEntryGroup, columnIndex: number): void {
-			const columnEl = boardEl.createDiv({ cls: 'bases-kanban-column' });
+	private renderColumn(boardEl: HTMLElement, group: BasesEntryGroup): void {
+		const columnEl = boardEl.createDiv({ cls: 'bases-kanban-column' });
 		
 		// Determine column name
 		const columnName = this.getColumnName(group.key);
@@ -123,14 +113,9 @@ export class KanbanView extends BasesView {
 
 		// Store column name as data attribute for drag & drop
 		columnEl.dataset.columnName = columnName;
-		columnEl.dataset.columnIndex = String(columnIndex);
 			
-			// Column header
-			const headerEl = columnEl.createDiv({ cls: 'bases-kanban-column-header' });
-
-		// Add drag handle icon to header
-		const dragHandleEl = headerEl.createDiv({ cls: 'bases-kanban-drag-handle' });
-		setIcon(dragHandleEl, 'grip-vertical');
+		// Column header
+		const headerEl = columnEl.createDiv({ cls: 'bases-kanban-column-header' });
 		
 		// Left side: title and count
 		const headerLeftEl = headerEl.createDiv({ cls: 'bases-kanban-header-left' });
@@ -142,8 +127,8 @@ export class KanbanView extends BasesView {
 		
 		headerLeftEl.createEl('span', { 
 			text: `${group.entries.length}`,
-				cls: 'bases-kanban-column-count'
-			});
+			cls: 'bases-kanban-column-count'
+		});
 
 		// Right side: action buttons
 		const headerRightEl = headerEl.createDiv({ cls: 'bases-kanban-header-actions' });
@@ -172,20 +157,17 @@ export class KanbanView extends BasesView {
 			});
 		}
 
-		// Make column draggable
-		this.dragDropManager.makeColumnDraggable(columnEl, columnName, columnIndex);
-
-			// Cards container
-			const cardsEl = columnEl.createDiv({ cls: 'bases-kanban-cards' });
+		// Cards container
+		const cardsEl = columnEl.createDiv({ cls: 'bases-kanban-cards' });
 
 		// Set up cards container as drop zone
 		this.dragDropManager.setupCardsDropZone(cardsEl, columnName);
 
-		// Render cards with their index for drag & drop
-		group.entries.forEach((entry, cardIndex) => {
-			this.renderCard(cardsEl, entry, columnName, cardIndex);
+		// Render cards
+		group.entries.forEach((entry) => {
+			this.renderCard(cardsEl, entry, columnName);
 		});
-		}
+	}
 
 	private renderAddColumnButton(boardEl: HTMLElement): void {
 		const addColumnEl = boardEl.createDiv({ cls: 'bases-kanban-add-column' });
@@ -208,13 +190,12 @@ export class KanbanView extends BasesView {
 		return key.toString() || NO_VALUE_COLUMN;
 	}
 
-	private renderCard(container: HTMLElement, entry: BasesEntry, columnName: string, cardIndex: number): void {
+	private renderCard(container: HTMLElement, entry: BasesEntry, columnName: string): void {
 		const cardEl = container.createDiv({ cls: 'bases-kanban-card' });
 
 		// Store data attributes for drag & drop
 		cardEl.dataset.filePath = entry.file.path;
 		cardEl.dataset.columnName = columnName;
-		cardEl.dataset.cardIndex = String(cardIndex);
 
 		// Card title (always file name)
 		const titleEl = cardEl.createDiv({ cls: 'bases-kanban-card-title' });
@@ -247,7 +228,7 @@ export class KanbanView extends BasesView {
 		}
 
 		// Make card draggable
-		this.dragDropManager.makeCardDraggable(cardEl, entry, columnName, cardIndex);
+		this.dragDropManager.makeCardDraggable(cardEl, entry, columnName);
 	}
 
 	private renderPropertyRow(container: HTMLElement, propId: BasesPropertyId, value: Value): void {
@@ -401,13 +382,6 @@ export class KanbanView extends BasesView {
 	// ==================== Drag & Drop Callbacks ====================
 
 	/**
-	 * Handle column reorder from drag & drop
-	 */
-	private handleColumnReorder(newOrder: string[]): void {
-		this.updateColumnOrder(newOrder);
-	}
-
-	/**
 	 * Handle card being moved to a different column
 	 */
 	private async handleCardMoveToColumn(file: TFile, newColumnValue: string): Promise<void> {
@@ -425,88 +399,6 @@ export class KanbanView extends BasesView {
 				fm[groupByProperty] = newColumnValue;
 			}
 		});
-	}
-
-	/**
-	 * Handle card being reordered within a column.
-	 * Renumbers all cards in the column with clean integers.
-	 * Respects ascending/descending sort direction.
-	 */
-	private async handleCardReorder(file: TFile, columnName: string, targetIndex: number): Promise<void> {
-		const sortProperty = this.getSortPropertyFromConfig();
-		if (!sortProperty) {
-			return; // No sort property configured, nothing to do
-		}
-
-		// Find the column's entries
-		const group = this.currentGroups.find(g => this.getColumnName(g.key) === columnName);
-		if (!group) {
-			return;
-		}
-
-		// Build new order: remove the moved card, insert at target position
-		const movedEntry = group.entries.find(e => e.file.path === file.path);
-		if (!movedEntry) {
-			return;
-		}
-
-		const otherEntries = group.entries.filter(e => e.file.path !== file.path);
-		const newOrder: BasesEntry[] = [
-			...otherEntries.slice(0, targetIndex),
-			movedEntry,
-			...otherEntries.slice(targetIndex)
-		];
-
-		// Get sort direction from Bases config
-		const isDescending = this.getSortDirection() === 'DESC';
-
-		// Renumber all cards with clean integers
-		await this.renumberCardsInOrder(newOrder, sortProperty, isDescending);
-	}
-
-	/**
-	 * Get the sort direction for the sort property (ASC or DESC)
-	 */
-	private getSortDirection(): 'ASC' | 'DESC' {
-		const sortConfigs = this.config?.getSort() ?? [];
-		if (sortConfigs.length === 1) {
-			return sortConfigs[0].direction;
-		}
-		return 'ASC'; // Default to ascending
-	}
-
-	/**
-	 * Assign clean integer values to all cards in the given order.
-	 * For ascending: 1, 2, 3, ... (first card gets lowest value)
-	 * For descending: n, n-1, n-2, ... (first card gets highest value)
-	 */
-	private async renumberCardsInOrder(
-		entries: BasesEntry[], 
-		sortProperty: string,
-		isDescending: boolean
-	): Promise<void> {
-		const count = entries.length;
-		
-		// Update all files with their new sort values
-		const updates = entries.map((entry, index) => {
-			// For ascending: 1, 2, 3, ...
-			// For descending: n, n-1, n-2, ... (so highest values sort first)
-			const newValue = isDescending ? (count - index) : (index + 1);
-			
-			return this.app.fileManager.processFrontMatter(entry.file, (fm) => {
-				fm[sortProperty] = newValue;
-			});
-		});
-
-		// Run all updates in parallel for speed
-		await Promise.all(updates);
-	}
-
-	/**
-	 * Get current column names in display order
-	 */
-	private getCurrentColumnNames(): string[] {
-		return this.currentGroups.map(group => this.getColumnName(group.key));
 	}
 
 	/**
@@ -565,101 +457,10 @@ export class KanbanView extends BasesView {
 	}
 
 	/**
-	 * Get the sort property from Bases config.
-	 * Only returns a property if sorting by a single numeric property.
-	 */
-	private getSortPropertyFromConfig(): string | null {
-		const sortConfigs = this.config?.getSort() ?? [];
-		
-		// Only support reordering if there's exactly one sort property
-		if (sortConfigs.length !== 1) {
-			return null;
-		}
-		
-		const sortConfig = sortConfigs[0];
-		const propId = sortConfig.property;
-		
-		// Extract the property name from the BasesPropertyId
-		// Format: "note.propertyName" for frontmatter properties
-		if (propId.startsWith('note.')) {
-			return propId.substring(5);
-		}
-		
-		// For other property types, we can't reorder via frontmatter
-		return null;
-	}
-
-	/**
-	 * Get the column order from config
-	 */
-	private getColumnOrderFromConfig(): string[] {
-		const configValue = this.config?.get('columnOrder');
-		if (typeof configValue === 'string' && configValue.length > 0) {
-			// Parse comma-separated string
-			return configValue.split(',').map(s => s.trim()).filter(s => s.length > 0);
-		}
-		if (Array.isArray(configValue)) {
-			return configValue.filter((v): v is string => typeof v === 'string');
-		}
-		return [];
-	}
-
-	/**
-	 * Sort groups based on saved column order
-	 */
-	private sortGroupsByColumnOrder(groups: BasesEntryGroup[]): BasesEntryGroup[] {
-		const columnOrder = this.getColumnOrderFromConfig();
-		if (columnOrder.length === 0) {
-			return groups;
-		}
-
-		const orderMap = new Map(columnOrder.map((name, index) => [name, index]));
-		
-		return [...groups].sort((a, b) => {
-			const nameA = this.getColumnName(a.key);
-			const nameB = this.getColumnName(b.key);
-			
-			const indexA = orderMap.get(nameA) ?? Infinity;
-			const indexB = orderMap.get(nameB) ?? Infinity;
-			
-			// If both have no order, keep original order
-			if (indexA === Infinity && indexB === Infinity) {
-				return 0;
-			}
-			
-			return indexA - indexB;
-		});
-	}
-
-	/**
-	 * Update column order in config
-	 */
-	public updateColumnOrder(newOrder: string[]): void {
-		// Store as comma-separated string for TextOption compatibility
-		const orderString = newOrder.join(',');
-		this.config?.set('columnOrder', orderString);
-	}
-
-	/**
-	 * View options exposed to Bases for configuration persistence.
-	 * 
-	 * Note: groupBy and sort properties are automatically detected from Bases config.
-	 * - groupBy: Uses the "Group by" setting from the Sort menu
-	 * - sort: Uses the sort property from the Sort menu (for in-column reordering)
-	 * - columnOrder: Persisted automatically when columns are reordered via drag & drop
+	 * No custom view options.
 	 */
 	static getViewOptions(): ViewOption[] {
-		return [
-			{
-				key: 'columnOrder',
-				displayName: 'Column order',
-				type: 'text' as const,
-				default: '',
-				placeholder: 'Managed by drag & drop',
-				// Hide this option as it's managed automatically
-				shouldHide: () => true,
-			},
-		];
+		return [];
 	}
 }
 
