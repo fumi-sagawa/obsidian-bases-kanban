@@ -305,6 +305,21 @@ this.registerInterval(
 );
 ```
 
+## Local deploy
+
+After building, copy plugin artifacts to local Obsidian vaults for testing:
+
+```bash
+npm run build
+```
+
+Target vaults:
+
+-   `/Users/fumiyasagawa/Development/fumiya/Portfolio/.obsidian/plugins/bases-kanban/`
+-   `/Users/fumiyasagawa/Obsidian/Mind/.obsidian/plugins/bases-kanban/`
+
+Copy `main.js`, `manifest.json`, and `styles.css` to each vault's plugin directory. Always run `npm run build` before copying.
+
 ## Troubleshooting
 
 -   Plugin doesn't load after build: ensure `main.js` and `manifest.json` are at the top level of the plugin folder under `<Vault>/.obsidian/plugins/<plugin-id>/`.

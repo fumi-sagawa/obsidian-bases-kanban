@@ -198,13 +198,18 @@ export class DragDropManager {
 		await this.callbacks.onCardMoveToColumn(entry.file, targetColumnValue);
 	}
 
+	private getDropZoneElement(element: HTMLElement): HTMLElement {
+		return element.closest<HTMLElement>('.bases-kanban-column') ?? element;
+	}
+
 	private setActiveDropZone(cardsEl: HTMLElement): void {
+		const dropZoneEl = this.getDropZoneElement(cardsEl);
 		if (this.boardEl) {
 			this.boardEl.querySelectorAll('.bases-kanban-drop-zone-active').forEach(el => {
 				el.classList.remove('bases-kanban-drop-zone-active');
 			});
 		}
-		cardsEl.classList.add('bases-kanban-drop-zone-active');
+		dropZoneEl.classList.add('bases-kanban-drop-zone-active');
 	}
 
 	private handleDragEnd(_e: DragEvent): void {
@@ -212,12 +217,13 @@ export class DragDropManager {
 	}
 
 	private handleDragLeave(e: DragEvent, element: HTMLElement): void {
+		const dropZoneEl = this.getDropZoneElement(element);
 		const relatedTarget = e.relatedTarget as HTMLElement | null;
-		if (relatedTarget && element.contains(relatedTarget)) {
+		if (relatedTarget && dropZoneEl.contains(relatedTarget)) {
 			return;
 		}
 
-		element.classList.remove('bases-kanban-drop-zone-active');
+		dropZoneEl.classList.remove('bases-kanban-drop-zone-active');
 	}
 
 	private clearDragState(): void {

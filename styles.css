@@ -8,6 +8,9 @@ body {
 	--kanban-column-gap: var(--size-4-3);
 	--kanban-card-gap: var(--size-4-2);
 	--kanban-column-bg: var(--background-secondary);
+	--kanban-column-drop-bg: color-mix(in srgb, var(--interactive-accent) 10%, var(--kanban-column-bg));
+	--kanban-column-drop-outline: color-mix(in srgb, var(--interactive-accent) 28%, transparent);
+	--kanban-column-drop-title-color: var(--text-accent);
 	--kanban-card-bg: var(--background-primary);
 	--kanban-card-border: var(--background-modifier-border);
 }
@@ -53,6 +56,7 @@ body {
 	flex-direction: column;
 	height: 100%;
 	overflow: hidden;
+	transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 /* Column header - always visible at top */
@@ -61,7 +65,7 @@ body {
 	align-items: center;
 	justify-content: flex-start;
 	padding: var(--size-4-3) var(--size-4-4);
-	background-color: var(--kanban-column-bg);
+	background-color: transparent;
 	border-radius: var(--radius-m) var(--radius-m) 0 0;
 	flex-shrink: 0;
 }
@@ -74,6 +78,7 @@ body {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	transition: color 0.15s ease;
 }
 
 .bases-kanban-no-value-title {
@@ -245,10 +250,14 @@ body {
 	transition: none;
 }
 
-/* Cards container drop zone active */
-.bases-kanban-cards.bases-kanban-drop-zone-active {
-	background-color: var(--background-modifier-hover);
-	border-radius: var(--radius-s);
+/* Active drop zone (whole column) */
+.bases-kanban-column.bases-kanban-drop-zone-active {
+	background-color: var(--kanban-column-drop-bg);
+	box-shadow: inset 0 0 0 1px var(--kanban-column-drop-outline);
+}
+
+.bases-kanban-column.bases-kanban-drop-zone-active .bases-kanban-column-header h3 {
+	color: var(--kanban-column-drop-title-color);
 }
 
 .bases-kanban-card:active {
@@ -264,4 +273,11 @@ body {
 .bases-kanban-card {
 	transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease,
 		border-color 0.15s ease;
+}
+
+/* Align kanban icon visual weight with default Obsidian menu/file icons */
+.menu-item-icon .svg-icon.lucide-kanban,
+svg.svg-icon.lucide-kanban {
+	--icon-stroke: calc(var(--icon-s-stroke-width) * 0.9);
+	opacity: var(--icon-opacity);
 }
