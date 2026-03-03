@@ -2,13 +2,13 @@ import { TFile } from 'obsidian';
 import type { BasesEntry } from 'obsidian';
 
 export interface DragState {
-	sourceColumnName: string;
+	sourceColumnId: string;
 	element: HTMLElement;
 	entry: BasesEntry;
 }
 
 export interface DragDropCallbacks {
-	onCardMoveToColumn: (file: TFile, newColumnValue: string) => Promise<void>;
+	onCardMoveToColumn: (file: TFile, newColumnValue: unknown) => Promise<void>;
 }
 
 /**
@@ -47,38 +47,39 @@ export class DragDropManager {
 	public makeCardDraggable(
 		cardEl: HTMLElement,
 		entry: BasesEntry,
-		columnName: string
+		columnId: string,
+		columnValue: unknown
 	): void {
 		cardEl.setAttribute('draggable', 'true');
 		cardEl.classList.add('bases-kanban-draggable');
 
-		cardEl.addEventListener('dragstart', (e) => this.handleCardDragStart(e, cardEl, entry, columnName));
+		cardEl.addEventListener('dragstart', (e) => this.handleCardDragStart(e, cardEl, entry, columnId));
 		cardEl.addEventListener('dragend', (e) => this.handleDragEnd(e));
-		cardEl.addEventListener('dragover', (e) => this.handleCardDragOver(e, cardEl, columnName));
-		cardEl.addEventListener('drop', (e) => this.handleCardDrop(e, columnName));
+		cardEl.addEventListener('dragover', (e) => this.handleCardDragOver(e, cardEl, columnId));
+		cardEl.addEventListener('drop', (e) => this.handleCardDrop(e, columnId, columnValue));
 	}
 
 	/**
 	 * Set up a cards container as a drop zone.
 	 */
-	public setupCardsDropZone(cardsEl: HTMLElement, columnName: string): void {
-		cardsEl.addEventListener('dragover', (e) => this.handleCardsContainerDragOver(e, cardsEl, columnName));
+	public setupCardsDropZone(cardsEl: HTMLElement, columnId: string, columnValue: unknown): void {
+		cardsEl.addEventListener('dragover', (e) => this.handleCardsContainerDragOver(e, cardsEl, columnId));
 		cardsEl.addEventListener('dragleave', (e) => this.handleDragLeave(e, cardsEl));
-		cardsEl.addEventListener('drop', (e) => this.handleCardsContainerDrop(e, columnName));
+		cardsEl.addEventListener('drop', (e) => this.handleCardsContainerDrop(e, columnId, columnValue));
 	}
 
 	private handleCardDragStart(
 		e: DragEvent,
 		cardEl: HTMLElement,
 		entry: BasesEntry,
-		columnName: string
+		columnId: string
 	): void {
 		if (!e.dataTransfer) return;
 
 		e.stopPropagation();
 
 		this.dragState = {
-			sourceColumnName: columnName,
+			sourceColumnId: columnId,
 			element: cardEl,
 			entry,
 		};
@@ -95,10 +96,10 @@ export class DragDropManager {
 	private handleCardDragOver(
 		e: DragEvent,
 		cardEl: HTMLElement,
-		targetColumnName: string
+		targetColumnId: string
 	): void {
 		if (!this.dragState) return;
-		if (this.dragState.sourceColumnName === targetColumnName) return;
+		if (this.dragState.sourceColumnId === targetColumnId) return;
 
 		e.preventDefault();
 		e.stopPropagation();
@@ -115,25 +116,26 @@ export class DragDropManager {
 
 	private handleCardDrop(
 		e: DragEvent,
-		targetColumnName: string
+		targetColumnId: string,
+		targetColumnValue: unknown
 	): void {
 		e.preventDefault();
 		e.stopPropagation();
 
 		if (!this.dragState) return;
-		if (this.dragState.sourceColumnName === targetColumnName) return;
+		if (this.dragState.sourceColumnId === targetColumnId) return;
 
-		void this.processCardDrop(this.dragState.entry, targetColumnName);
+		void this.processCardDrop(this.dragState.entry, targetColumnValue);
 		this.clearDragState();
 	}
 
 	private handleCardsContainerDragOver(
 		e: DragEvent,
 		cardsEl: HTMLElement,
-		targetColumnName: string
+		targetColumnId: string
 	): void {
 		if (!this.dragState) return;
-		if (this.dragState.sourceColumnName === targetColumnName) return;
+		if (this.dragState.sourceColumnId === targetColumnId) return;
 
 		e.preventDefault();
 
@@ -146,20 +148,20 @@ export class DragDropManager {
 
 	private handleCardsContainerDrop(
 		e: DragEvent,
-		targetColumnName: string
+		targetColumnId: string,
+		targetColumnValue: unknown
 	): void {
 		e.preventDefault();
 
 		if (!this.dragState) return;
-		if (this.dragState.sourceColumnName === targetColumnName) return;
+		if (this.dragState.sourceColumnId === targetColumnId) return;
 
-		void this.processCardDrop(this.dragState.entry, targetColumnName);
+		void this.processCardDrop(this.dragState.entry, targetColumnValue);
 		this.clearDragState();
 	}
 
-	private async processCardDrop(entry: BasesEntry, targetColumnName: string): Promise<void> {
-		const newValue = targetColumnName === '(No value)' ? '' : targetColumnName;
-		await this.callbacks.onCardMoveToColumn(entry.file, newValue);
+	private async processCardDrop(entry: BasesEntry, targetColumnValue: unknown): Promise<void> {
+		await this.callbacks.onCardMoveToColumn(entry.file, targetColumnValue);
 	}
 
 	private setActiveDropZone(cardsEl: HTMLElement): void {

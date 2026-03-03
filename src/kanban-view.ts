@@ -96,20 +96,22 @@ export class KanbanView extends BasesView {
 		this.dragDropManager.initBoard(boardEl);
 
 		// Render columns in the same order as Bases grouped data
-		groupedData.forEach((group) => {
-			this.renderColumn(boardEl, group);
+		groupedData.forEach((group, index) => {
+			this.renderColumn(boardEl, group, index);
 		});
 
 		// Add the "Add Column" button at the end
 		this.renderAddColumnButton(boardEl);
 	}
 
-	private renderColumn(boardEl: HTMLElement, group: BasesEntryGroup): void {
+	private renderColumn(boardEl: HTMLElement, group: BasesEntryGroup, columnIndex: number): void {
 		const columnEl = boardEl.createDiv({ cls: 'bases-kanban-column' });
 		
 		// Determine column name
 		const columnName = this.getColumnName(group.key);
 		const isNoValueColumn = group.key === undefined || group.key instanceof NullValue;
+		const columnId = `column-${columnIndex}`;
+		const columnFrontmatterValue = this.getFrontmatterValueForGroup(group, this.groupByProperty);
 
 		// Store column name as data attribute for drag & drop
 		columnEl.dataset.columnName = columnName;
@@ -141,7 +143,7 @@ export class KanbanView extends BasesView {
 		setIcon(addCardBtn, 'plus');
 		addCardBtn.addEventListener('click', (evt) => {
 			evt.stopPropagation();
-			this.handleAddCard(isNoValueColumn ? null : columnName);
+			this.handleAddCard(isNoValueColumn ? null : columnFrontmatterValue);
 		});
 
 		// For "No value" column, add button to set property on all files
@@ -161,11 +163,11 @@ export class KanbanView extends BasesView {
 		const cardsEl = columnEl.createDiv({ cls: 'bases-kanban-cards' });
 
 		// Set up cards container as drop zone
-		this.dragDropManager.setupCardsDropZone(cardsEl, columnName);
+		this.dragDropManager.setupCardsDropZone(cardsEl, columnId, columnFrontmatterValue);
 
 		// Render cards
 		group.entries.forEach((entry) => {
-			this.renderCard(cardsEl, entry, columnName);
+			this.renderCard(cardsEl, entry, columnName, columnId, columnFrontmatterValue);
 		});
 	}
 
@@ -190,7 +192,13 @@ export class KanbanView extends BasesView {
 		return key.toString() || NO_VALUE_COLUMN;
 	}
 
-	private renderCard(container: HTMLElement, entry: BasesEntry, columnName: string): void {
+	private renderCard(
+		container: HTMLElement,
+		entry: BasesEntry,
+		columnName: string,
+		columnId: string,
+		columnValue: unknown
+	): void {
 		const cardEl = container.createDiv({ cls: 'bases-kanban-card' });
 
 		// Store data attributes for drag & drop
@@ -228,7 +236,7 @@ export class KanbanView extends BasesView {
 		}
 
 		// Make card draggable
-		this.dragDropManager.makeCardDraggable(cardEl, entry, columnName);
+		this.dragDropManager.makeCardDraggable(cardEl, entry, columnId, columnValue);
 	}
 
 	private renderPropertyRow(container: HTMLElement, propId: BasesPropertyId, value: Value): void {
@@ -297,7 +305,7 @@ export class KanbanView extends BasesView {
 		return value.toString();
 	}
 
-	private handleAddCard(columnValue: string | null): void {
+	private handleAddCard(columnValue: unknown | null): void {
 		const modal = new AddCardModal(this.app, (noteName) => {
 			if (!noteName) return;
 			void this.createCardNote(noteName, columnValue);
@@ -305,7 +313,7 @@ export class KanbanView extends BasesView {
 		modal.open();
 	}
 
-	private async createCardNote(noteName: string, columnValue: string | null): Promise<void> {
+	private async createCardNote(noteName: string, columnValue: unknown | null): Promise<void> {
 		// Create the note
 		const fileName = noteName.endsWith('.md') ? noteName : `${noteName}.md`;
 		
@@ -315,13 +323,14 @@ export class KanbanView extends BasesView {
 			const folder = activeFile?.parent?.path ?? '';
 			const fullPath = folder ? `${folder}/${fileName}` : fileName;
 			
-			// Create file with frontmatter if we have a column value
-			let content = '';
-			if (columnValue !== null && this.groupByProperty) {
-				content = `---\n${this.groupByProperty}: ${columnValue}\n---\n\n`;
+			const file = await this.app.vault.create(fullPath, '');
+
+			const groupByProperty = this.groupByProperty;
+			if (columnValue !== null && columnValue !== undefined && groupByProperty) {
+				await this.app.fileManager.processFrontMatter(file, (fm) => {
+					fm[groupByProperty] = this.cloneFrontmatterValue(columnValue);
+				});
 			}
-			
-			const file = await this.app.vault.create(fullPath, content);
 			
 			// Open the new file
 			const leaf = this.app.workspace.getLeaf();
@@ -384,7 +393,7 @@ export class KanbanView extends BasesView {
 	/**
 	 * Handle card being moved to a different column
 	 */
-	private async handleCardMoveToColumn(file: TFile, newColumnValue: string): Promise<void> {
+	private async handleCardMoveToColumn(file: TFile, newColumnValue: unknown): Promise<void> {
 		const groupByProperty = this.getGroupByPropertyFromConfig();
 		if (!groupByProperty) {
 			new Notice('Could not detect the group by property. Ensure cards have frontmatter for the grouped property.');
@@ -392,11 +401,11 @@ export class KanbanView extends BasesView {
 		}
 
 		await this.app.fileManager.processFrontMatter(file, (fm) => {
-			if (newColumnValue === '') {
+			if (newColumnValue === null || newColumnValue === undefined) {
 				// Moving to "(No value)" column - remove the property
 				delete fm[groupByProperty];
 			} else {
-				fm[groupByProperty] = newColumnValue;
+				fm[groupByProperty] = this.cloneFrontmatterValue(newColumnValue);
 			}
 		});
 	}
@@ -412,7 +421,7 @@ export class KanbanView extends BasesView {
 			return null;
 		}
 
-		const keyString = groupWithKey.key.toString();
+		const groupKey = groupWithKey.key;
 		const entry = groupWithKey.entries[0];
 		
 		// Access the file's frontmatter directly from the metadata cache
@@ -420,33 +429,97 @@ export class KanbanView extends BasesView {
 		const frontmatter = fileCache?.frontmatter;
 		
 		if (frontmatter) {
-			// Check each frontmatter property to find one that matches the group key
-			for (const [propName, propValue] of Object.entries(frontmatter)) {
+			// Check each frontmatter property and compare via Bases Value equality
+			for (const propName of Object.keys(frontmatter)) {
 				// Skip internal properties
 				if (propName === 'position') continue;
 				
-				// Convert value to string for comparison
-				const valueStr = String(propValue);
-				if (valueStr === keyString) {
+				const propId = `note.${propName}` as BasesPropertyId;
+				const propValue = entry.getValue(propId);
+				if (propValue && this.valuesMatch(propValue, groupKey)) {
 					return propName;
 				}
 			}
 		}
 		
-		// Fallback: check visible properties via the Bases API
-		const properties = this.data?.properties ?? [];
-		for (const propId of properties) {
+		// Fallback: check all note properties available in this base
+		for (const propId of this.allProperties) {
+			if (!propId.startsWith('note.')) continue;
+
 			const value = entry.getValue(propId);
-			if (value && value.toString() === keyString) {
-				// Extract the property name from the BasesPropertyId
-				// Format: "note.propertyName" for frontmatter properties
-				if (propId.startsWith('note.')) {
-					return propId.substring(5);
-				}
+			if (value && this.valuesMatch(value, groupKey)) {
+				return propId.substring(5);
 			}
 		}
 
 		return null;
+	}
+
+	private valuesMatch(a: Value, b: Value): boolean {
+		return Value.equals(a, b) || Value.looseEquals(a, b);
+	}
+
+	private getFrontmatterValueForGroup(group: BasesEntryGroup, groupByProperty: string | null): unknown {
+		if (group.key === undefined || group.key instanceof NullValue) {
+			return null;
+		}
+
+		if (!groupByProperty || group.entries.length === 0) {
+			return this.convertValueToFrontmatter(group.key);
+		}
+
+		const sampleEntry = group.entries[0];
+		const fileCache = this.app.metadataCache.getFileCache(sampleEntry.file);
+		const frontmatter = fileCache?.frontmatter;
+
+		if (frontmatter && Object.prototype.hasOwnProperty.call(frontmatter, groupByProperty)) {
+			return this.cloneFrontmatterValue(frontmatter[groupByProperty]);
+		}
+
+		const propertyValue = sampleEntry.getValue(`note.${groupByProperty}` as BasesPropertyId);
+		if (propertyValue) {
+			return this.convertValueToFrontmatter(propertyValue);
+		}
+
+		return this.convertValueToFrontmatter(group.key);
+	}
+
+	private convertValueToFrontmatter(value: Value): unknown {
+		if (value instanceof NullValue) {
+			return null;
+		}
+		if (value instanceof ListValue) {
+			return value
+				.toString()
+				.split(',')
+				.map((item) => item.trim())
+				.filter((item) => item.length > 0)
+				.map((item) => item.startsWith('#') ? item.substring(1) : item);
+		}
+		if (value instanceof NumberValue) {
+			const parsed = Number(value.toString());
+			return Number.isNaN(parsed) ? value.toString() : parsed;
+		}
+		if (value instanceof BooleanValue) {
+			return value.isTruthy();
+		}
+		return value.toString();
+	}
+
+	private cloneFrontmatterValue(value: unknown): unknown {
+		if (Array.isArray(value)) {
+			return value.map((item) => this.cloneFrontmatterValue(item));
+		}
+
+		if (value !== null && typeof value === 'object') {
+			const cloned: Record<string, unknown> = {};
+			for (const [key, objectValue] of Object.entries(value as Record<string, unknown>)) {
+				cloned[key] = this.cloneFrontmatterValue(objectValue);
+			}
+			return cloned;
+		}
+
+		return value;
 	}
 
 	/**
