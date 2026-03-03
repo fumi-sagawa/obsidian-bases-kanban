@@ -115,7 +115,7 @@ body {
 .bases-kanban-card {
 	background-color: var(--kanban-card-bg);
 	border: 1px solid var(--kanban-card-border);
-	border-radius: var(--radius-s);
+	border-radius: var(--radius-m);
 	padding: var(--size-4-2) var(--size-4-3);
 	cursor: grab;
 	transition: box-shadow 0.15s ease, border-color 0.15s ease;
