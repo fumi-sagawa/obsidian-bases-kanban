@@ -22,6 +22,7 @@ export class DragDropManager {
 	private callbacks: DragDropCallbacks;
 	private dragState: DragState | null = null;
 	private boardEl: HTMLElement | null = null;
+	private suppressCardClickUntil = 0;
 
 	constructor(callbacks: DragDropCallbacks) {
 		this.callbacks = callbacks;
@@ -40,6 +41,14 @@ export class DragDropManager {
 	public destroy(): void {
 		this.boardEl = null;
 		this.dragState = null;
+		this.suppressCardClickUntil = 0;
+	}
+
+	/**
+	 * Prevent accidental card open right after drag and drop.
+	 */
+	public shouldSuppressCardClick(): boolean {
+		return Date.now() < this.suppressCardClickUntil;
 	}
 
 	/**
@@ -76,6 +85,7 @@ export class DragDropManager {
 		columnId: string
 	): void {
 		if (!e.dataTransfer) return;
+		this.suppressCardClickUntil = Date.now() + 250;
 
 		e.stopPropagation();
 
@@ -226,5 +236,6 @@ export class DragDropManager {
 		}
 
 		this.dragState = null;
+		this.suppressCardClickUntil = Date.now() + 250;
 	}
 }

@@ -196,7 +196,14 @@ export class KanbanView extends BasesView {
 			cls: 'internal-link'
 		});
 		link.setAttribute('draggable', 'false');
-		link.addEventListener('click', (evt) => {
+
+		cardEl.addEventListener('click', (evt) => {
+			if (evt.button !== 0) return;
+			if (this.dragDropManager.shouldSuppressCardClick()) {
+				evt.preventDefault();
+				return;
+			}
+
 			evt.preventDefault();
 			void this.app.workspace.openLinkText(filePath, '', evt.ctrlKey || evt.metaKey);
 		});
