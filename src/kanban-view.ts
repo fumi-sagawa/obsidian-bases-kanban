@@ -195,6 +195,7 @@ export class KanbanView extends BasesView {
 			text: entry.file.basename,
 			cls: 'internal-link'
 		});
+		link.setAttribute('draggable', 'false');
 		link.addEventListener('click', (evt) => {
 			evt.preventDefault();
 			void this.app.workspace.openLinkText(filePath, '', evt.ctrlKey || evt.metaKey);

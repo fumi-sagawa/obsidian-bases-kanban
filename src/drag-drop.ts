@@ -5,6 +5,7 @@ export interface DragState {
 	sourceColumnId: string;
 	element: HTMLElement;
 	entry: BasesEntry;
+	dragPreviewEl: HTMLElement | null;
 }
 
 export interface DragDropCallbacks {
@@ -78,10 +79,19 @@ export class DragDropManager {
 
 		e.stopPropagation();
 
+		const dragPreviewEl = this.createDragPreview(cardEl);
+		if (dragPreviewEl) {
+			const rect = cardEl.getBoundingClientRect();
+			const offsetX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+			const offsetY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+			e.dataTransfer.setDragImage(dragPreviewEl, offsetX, offsetY);
+		}
+
 		this.dragState = {
 			sourceColumnId: columnId,
 			element: cardEl,
 			entry,
+			dragPreviewEl,
 		};
 
 		e.dataTransfer.effectAllowed = 'move';
@@ -91,6 +101,20 @@ export class DragDropManager {
 		requestAnimationFrame(() => {
 			cardEl.classList.add('bases-kanban-dragging');
 		});
+	}
+
+	private createDragPreview(cardEl: HTMLElement): HTMLElement | null {
+		const previewEl = cardEl.cloneNode(true);
+		if (!(previewEl instanceof HTMLElement)) {
+			return null;
+		}
+
+		const rect = cardEl.getBoundingClientRect();
+		previewEl.classList.add('bases-kanban-drag-preview');
+		previewEl.style.width = `${Math.ceil(rect.width)}px`;
+		previewEl.style.height = `${Math.ceil(rect.height)}px`;
+		document.body.appendChild(previewEl);
+		return previewEl;
 	}
 
 	private handleCardDragOver(
@@ -189,6 +213,9 @@ export class DragDropManager {
 	private clearDragState(): void {
 		if (this.dragState?.element) {
 			this.dragState.element.classList.remove('bases-kanban-dragging');
+		}
+		if (this.dragState?.dragPreviewEl) {
+			this.dragState.dragPreviewEl.remove();
 		}
 
 		if (this.boardEl) {

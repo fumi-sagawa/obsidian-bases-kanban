@@ -104,7 +104,7 @@ body {
 	flex: 1;
 	overflow-y: auto;
 	overflow-x: hidden;
-	padding: 0 var(--size-4-2) var(--size-4-2);
+	padding: var(--size-4-2);
 	display: flex;
 	flex-direction: column;
 	gap: var(--kanban-card-gap);
@@ -116,6 +116,7 @@ body {
 	background-color: var(--kanban-card-bg);
 	border: 1px solid var(--kanban-card-border);
 	border-radius: var(--radius-m);
+	overflow: hidden;
 	padding: var(--size-4-2) var(--size-4-3);
 	cursor: grab;
 	transition: box-shadow 0.15s ease, border-color 0.15s ease;
@@ -243,12 +244,23 @@ body {
 /* Element being dragged */
 .bases-kanban-dragging {
 	opacity: 0.5;
-	transform: scale(0.98);
-	box-shadow: var(--shadow-l);
 }
 
 .bases-kanban-card.bases-kanban-dragging {
 	background-color: var(--background-primary-alt);
+}
+
+/* Custom drag image keeps rounded corners while following the pointer */
+.bases-kanban-drag-preview {
+	position: fixed;
+	top: -9999px;
+	left: -9999px;
+	margin: 0;
+	pointer-events: none;
+	border-radius: var(--radius-m);
+	overflow: hidden;
+	box-sizing: border-box;
+	transition: none;
 }
 
 /* Cards container drop zone active */
