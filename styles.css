@@ -124,7 +124,6 @@ body {
 
 .bases-kanban-card:hover {
 	border-color: var(--background-modifier-border-hover);
-	box-shadow: var(--shadow-s);
 }
 
 /* Card title */
@@ -256,8 +255,6 @@ body {
 /* Cards container drop zone active */
 .bases-kanban-cards.bases-kanban-drop-zone-active {
 	background-color: var(--background-modifier-hover);
-	outline: 2px dashed var(--interactive-accent);
-	outline-offset: -4px;
 	border-radius: var(--radius-s);
 }
 
