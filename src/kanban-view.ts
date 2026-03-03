@@ -7,9 +7,6 @@ import {
 	Value,
 	NullValue,
 	setIcon,
-	Modal,
-	App,
-	Setting,
 	Notice,
 	StringValue,
 	NumberValue,
@@ -99,9 +96,6 @@ export class KanbanView extends BasesView {
 		groupedData.forEach((group, index) => {
 			this.renderColumn(boardEl, group, index);
 		});
-
-		// Add the "Add Column" button at the end
-		this.renderAddColumnButton(boardEl);
 	}
 
 	private renderColumn(boardEl: HTMLElement, group: BasesEntryGroup, columnIndex: number): void {
@@ -132,33 +126,6 @@ export class KanbanView extends BasesView {
 			cls: 'bases-kanban-column-count'
 		});
 
-		// Right side: action buttons
-		const headerRightEl = headerEl.createDiv({ cls: 'bases-kanban-header-actions' });
-		
-		// Add card button
-		const addCardBtn = headerRightEl.createEl('button', {
-			cls: 'bases-kanban-add-card-btn clickable-icon',
-			attr: { 'aria-label': 'Add card' }
-		});
-		setIcon(addCardBtn, 'plus');
-		addCardBtn.addEventListener('click', (evt) => {
-			evt.stopPropagation();
-			this.handleAddCard(isNoValueColumn ? null : columnFrontmatterValue);
-		});
-
-		// For "No value" column, add button to set property on all files
-		if (isNoValueColumn && group.entries.length > 0) {
-			const setPropertyBtn = headerRightEl.createEl('button', {
-				cls: 'bases-kanban-set-property-btn clickable-icon',
-				attr: { 'aria-label': `Set property for ${group.entries.length} files` }
-			});
-			setIcon(setPropertyBtn, 'file-plus-2');
-			setPropertyBtn.addEventListener('click', (evt) => {
-				evt.stopPropagation();
-				this.handleSetPropertyOnFiles(group.entries);
-			});
-		}
-
 		// Cards container
 		const cardsEl = columnEl.createDiv({ cls: 'bases-kanban-cards' });
 
@@ -168,20 +135,6 @@ export class KanbanView extends BasesView {
 		// Render cards
 		group.entries.forEach((entry) => {
 			this.renderCard(cardsEl, entry, columnName, columnId, columnFrontmatterValue);
-		});
-	}
-
-	private renderAddColumnButton(boardEl: HTMLElement): void {
-		const addColumnEl = boardEl.createDiv({ cls: 'bases-kanban-add-column' });
-		
-		const addBtn = addColumnEl.createEl('button', {
-			cls: 'bases-kanban-add-column-btn',
-		});
-		setIcon(addBtn, 'plus');
-		addBtn.createSpan({ text: 'Add column' });
-		
-		addBtn.addEventListener('click', () => {
-			this.handleAddColumn();
 		});
 	}
 
@@ -303,89 +256,6 @@ export class KanbanView extends BasesView {
 			return value.isTruthy() ? 'Yes' : 'No';
 		}
 		return value.toString();
-	}
-
-	private handleAddCard(columnValue: unknown | null): void {
-		const modal = new AddCardModal(this.app, (noteName) => {
-			if (!noteName) return;
-			void this.createCardNote(noteName, columnValue);
-		});
-		modal.open();
-	}
-
-	private async createCardNote(noteName: string, columnValue: unknown | null): Promise<void> {
-		// Create the note
-		const fileName = noteName.endsWith('.md') ? noteName : `${noteName}.md`;
-		
-		try {
-			// Determine the folder - use current file's folder or root
-			const activeFile = this.app.workspace.getActiveFile();
-			const folder = activeFile?.parent?.path ?? '';
-			const fullPath = folder ? `${folder}/${fileName}` : fileName;
-			
-			const file = await this.app.vault.create(fullPath, '');
-
-			const groupByProperty = this.groupByProperty;
-			if (columnValue !== null && columnValue !== undefined && groupByProperty) {
-				await this.app.fileManager.processFrontMatter(file, (fm) => {
-					fm[groupByProperty] = this.cloneFrontmatterValue(columnValue);
-				});
-			}
-			
-			// Open the new file
-			const leaf = this.app.workspace.getLeaf();
-			await leaf.openFile(file);
-			
-			new Notice(`Created "${noteName}"`);
-		} catch (error) {
-			new Notice(`Failed to create note: ${error}`);
-		}
-	}
-
-	private handleAddColumn(): void {
-		const groupByProperty = this.groupByProperty;
-		
-		// If we can't detect the groupBy property, prompt for it
-		if (!groupByProperty) {
-			new Notice('Could not detect the group by property. Configure "Group by" in the sort menu first.');
-			return;
-		}
-
-		const modal = new AddColumnModal(this.app, this.data?.data ?? [], (columnValue, selectedFiles) => {
-			if (!columnValue || selectedFiles.length === 0) return;
-			void this.addColumnToFiles(groupByProperty, columnValue, selectedFiles);
-		});
-		modal.open();
-	}
-
-	private handleSetPropertyOnFiles(entries: BasesEntry[]): void {
-		// Open modal to select which property to set and what value
-		const modal = new SetPropertyModal(this.app, entries, (propertyName, propertyValue) => {
-			if (!propertyName || !propertyValue) return;
-			void this.setPropertyOnEntries(entries, propertyName, propertyValue);
-		});
-		modal.open();
-	}
-
-	private async addColumnToFiles(groupByProperty: string, columnValue: string, selectedFiles: BasesEntry[]): Promise<void> {
-		// Update all selected files with the new property value using detected groupBy property
-		for (const entry of selectedFiles) {
-			await this.app.fileManager.processFrontMatter(entry.file, (fm) => {
-				fm[groupByProperty] = columnValue;
-			});
-		}
-		
-		new Notice(`Added "${groupByProperty}: ${columnValue}" to ${selectedFiles.length} files`);
-	}
-
-	private async setPropertyOnEntries(entries: BasesEntry[], propertyName: string, propertyValue: string): Promise<void> {
-		for (const entry of entries) {
-			await this.app.fileManager.processFrontMatter(entry.file, (fm) => {
-				fm[propertyName] = propertyValue;
-			});
-		}
-		
-		new Notice(`Set "${propertyName}: ${propertyValue}" on ${entries.length} files`);
 	}
 
 	// ==================== Drag & Drop Callbacks ====================
@@ -534,217 +404,5 @@ export class KanbanView extends BasesView {
 	 */
 	static getViewOptions(): ViewOption[] {
 		return [];
-	}
-}
-
-// Modal for adding a new card
-class AddCardModal extends Modal {
-	private onSubmit: (noteName: string) => void;
-	private inputEl: HTMLInputElement;
-
-	constructor(app: App, onSubmit: (noteName: string) => void) {
-		super(app);
-		this.onSubmit = onSubmit;
-	}
-
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.empty();
-		contentEl.addClass('bases-kanban-modal');
-		
-		contentEl.createEl('h3', { text: 'Create new card' });
-		
-		new Setting(contentEl)
-			.setName('Note name')
-			.addText(text => {
-				this.inputEl = text.inputEl;
-				text.setPlaceholder('Enter note name')
-					.onChange(() => {});
-			});
-		
-		new Setting(contentEl)
-			.addButton(btn => btn
-				.setButtonText('Create')
-				.setCta()
-				.onClick(() => {
-					const value = this.inputEl.value.trim();
-					if (value) {
-						this.onSubmit(value);
-						this.close();
-					}
-				}))
-			.addButton(btn => btn
-				.setButtonText('Cancel')
-				.onClick(() => this.close()));
-		
-		// Focus input
-		this.inputEl.focus();
-		
-		// Handle Enter key
-		this.inputEl.addEventListener('keydown', (evt) => {
-			if (evt.key === 'Enter') {
-				evt.preventDefault();
-				const value = this.inputEl.value.trim();
-				if (value) {
-					this.onSubmit(value);
-					this.close();
-				}
-			}
-		});
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
-	}
-}
-
-// Modal for adding a new column
-class AddColumnModal extends Modal {
-	private onSubmit: (columnValue: string, selectedFiles: BasesEntry[]) => void;
-	private entries: BasesEntry[];
-	private columnValueInput: HTMLInputElement;
-	private selectedFiles: Set<BasesEntry> = new Set();
-
-	constructor(app: App, entries: BasesEntry[], onSubmit: (columnValue: string, selectedFiles: BasesEntry[]) => void) {
-		super(app);
-		this.entries = entries;
-		this.onSubmit = onSubmit;
-	}
-
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.empty();
-		contentEl.addClass('bases-kanban-modal');
-		contentEl.addClass('bases-kanban-add-column-modal');
-		
-		contentEl.createEl('h3', { text: 'Add new column' });
-		
-		new Setting(contentEl)
-			.setName('Column value')
-			.setDesc('The value to assign to selected files')
-			.addText(text => {
-				this.columnValueInput = text.inputEl;
-				text.setPlaceholder('Enter column name');
-			});
-		
-		// File selection
-		contentEl.createEl('h4', { text: 'Select files to add to this column' });
-		
-		const fileListEl = contentEl.createDiv({ cls: 'bases-kanban-file-list' });
-		
-		for (const entry of this.entries) {
-			const fileEl = fileListEl.createDiv({ cls: 'bases-kanban-file-item' });
-			
-			const checkbox = fileEl.createEl('input', {
-				type: 'checkbox',
-				attr: { id: `file-${entry.file.path}` }
-			});
-			
-			fileEl.createEl('label', {
-				text: entry.file.basename,
-				attr: { for: `file-${entry.file.path}` }
-			});
-			
-			checkbox.addEventListener('change', () => {
-				if (checkbox.checked) {
-					this.selectedFiles.add(entry);
-				} else {
-					this.selectedFiles.delete(entry);
-				}
-			});
-		}
-		
-		// Buttons
-		new Setting(contentEl)
-			.addButton(btn => btn
-				.setButtonText('Create column')
-				.setCta()
-				.onClick(() => {
-					const value = this.columnValueInput.value.trim();
-					if (value && this.selectedFiles.size > 0) {
-						this.onSubmit(value, Array.from(this.selectedFiles));
-						this.close();
-					} else if (!value) {
-						new Notice('Please enter a column name');
-					} else {
-						new Notice('Please select at least one file');
-					}
-				}))
-			.addButton(btn => btn
-				.setButtonText('Cancel')
-				.onClick(() => this.close()));
-		
-		this.columnValueInput.focus();
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
-	}
-}
-
-// Modal for setting a property on multiple files
-class SetPropertyModal extends Modal {
-	private onSubmit: (propertyName: string, propertyValue: string) => void;
-	private entries: BasesEntry[];
-	private propertyInput: HTMLInputElement;
-	private valueInput: HTMLInputElement;
-
-	constructor(app: App, entries: BasesEntry[], onSubmit: (propertyName: string, propertyValue: string) => void) {
-		super(app);
-		this.entries = entries;
-		this.onSubmit = onSubmit;
-	}
-
-	onOpen() {
-		const { contentEl } = this;
-		contentEl.empty();
-		contentEl.addClass('bases-kanban-modal');
-		
-		contentEl.createEl('h3', { text: `Set property on ${this.entries.length} files` });
-		contentEl.createEl('p', { 
-			text: 'These files are missing the column property. Set a value to move them to a column.',
-			cls: 'setting-item-description'
-		});
-		
-		new Setting(contentEl)
-			.setName('Property name')
-			.addText(text => {
-				this.propertyInput = text.inputEl;
-				text.setPlaceholder('e.g. Status');
-			});
-		
-		new Setting(contentEl)
-			.setName('Value')
-			.addText(text => {
-				this.valueInput = text.inputEl;
-				text.setPlaceholder('e.g. Todo');
-			});
-		
-		new Setting(contentEl)
-			.addButton(btn => btn
-				.setButtonText('Apply to all')
-				.setCta()
-				.onClick(() => {
-					const prop = this.propertyInput.value.trim();
-					const val = this.valueInput.value.trim();
-					if (prop && val) {
-						this.onSubmit(prop, val);
-						this.close();
-					} else {
-						new Notice('Please enter both property name and value');
-					}
-				}))
-			.addButton(btn => btn
-				.setButtonText('Cancel')
-				.onClick(() => this.close()));
-		
-		this.propertyInput.focus();
-	}
-
-	onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
 	}
 }

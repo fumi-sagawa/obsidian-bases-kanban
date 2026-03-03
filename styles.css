@@ -76,13 +76,6 @@ body {
 	flex: 1;
 }
 
-.bases-kanban-header-actions {
-	display: flex;
-	align-items: center;
-	gap: var(--size-2-1);
-	flex-shrink: 0;
-}
-
 .bases-kanban-column-header h3 {
 	margin: 0;
 	font-size: var(--font-ui-medium);
@@ -105,25 +98,6 @@ body {
 	padding: 2px 8px;
 	border-radius: var(--radius-s);
 	flex-shrink: 0;
-}
-
-/* Header action buttons */
-.bases-kanban-add-card-btn,
-.bases-kanban-set-property-btn {
-	padding: var(--size-2-1);
-	border-radius: var(--radius-s);
-	opacity: 0.7;
-	transition: opacity 0.15s ease, background-color 0.15s ease;
-}
-
-.bases-kanban-add-card-btn:hover,
-.bases-kanban-set-property-btn:hover {
-	opacity: 1;
-	background-color: var(--background-modifier-hover);
-}
-
-.bases-kanban-set-property-btn {
-	color: var(--text-accent);
 }
 
 /* Cards container - scrolls independently */
@@ -204,39 +178,6 @@ body {
 	line-height: 1.3;
 }
 
-/* Add column button */
-.bases-kanban-add-column {
-	flex: 0 0 var(--kanban-column-width);
-	min-width: var(--kanban-column-width);
-	max-width: var(--kanban-column-width);
-	display: flex;
-	align-items: flex-start;
-	justify-content: center;
-	padding-top: var(--size-4-2);
-}
-
-.bases-kanban-add-column-btn {
-	display: flex;
-	align-items: center;
-	gap: var(--size-2-2);
-	padding: var(--size-4-2) var(--size-4-3);
-	border-radius: var(--radius-m);
-	background-color: transparent;
-	border: 2px dashed var(--background-modifier-border);
-	color: var(--text-muted);
-	cursor: pointer;
-	transition: all 0.15s ease;
-	font-size: var(--font-ui-small);
-	width: 100%;
-	justify-content: center;
-}
-
-.bases-kanban-add-column-btn:hover {
-	background-color: var(--background-modifier-hover);
-	border-color: var(--text-muted);
-	color: var(--text-normal);
-}
-
 /* View container styling for Bases */
 .bases-view[data-view-type="kanban"] {
 	--bases-view-padding: 0;
@@ -288,56 +229,6 @@ body {
 
 .bases-kanban-board::-webkit-scrollbar-thumb:hover {
 	background-color: var(--scrollbar-active-thumb-bg);
-}
-
-/* Modal styles */
-.bases-kanban-modal {
-	max-width: 400px;
-}
-
-.bases-kanban-modal h3 {
-	margin: 0 0 var(--size-4-3) 0;
-}
-
-.bases-kanban-modal h4 {
-	margin: var(--size-4-3) 0 var(--size-4-2) 0;
-	font-size: var(--font-ui-small);
-	color: var(--text-muted);
-}
-
-.bases-kanban-add-column-modal {
-	max-width: 500px;
-}
-
-.bases-kanban-file-list {
-	max-height: 300px;
-	overflow-y: auto;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-s);
-	padding: var(--size-4-2);
-	margin-bottom: var(--size-4-3);
-}
-
-.bases-kanban-file-item {
-	display: flex;
-	align-items: center;
-	gap: var(--size-4-2);
-	padding: var(--size-2-2) 0;
-}
-
-.bases-kanban-file-item:not(:last-child) {
-	border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.bases-kanban-file-item label {
-	cursor: pointer;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.bases-kanban-file-item input[type="checkbox"] {
-	flex-shrink: 0;
 }
 
 /* ==================== Drag & Drop Styles ==================== */
