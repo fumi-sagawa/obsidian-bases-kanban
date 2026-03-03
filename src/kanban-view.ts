@@ -31,6 +31,7 @@ export class KanbanView extends BasesView {
 	scrollEl: HTMLElement;
 	containerEl: HTMLElement;
 	plugin: BasesKanbanPlugin;
+	private boardScrollLeft = 0;
 
 	private groupByProperty: string | null = null;
 	private dragDropManager: DragDropManager;
@@ -65,6 +66,10 @@ export class KanbanView extends BasesView {
 	}
 
 	private render(): void {
+		const previousBoardEl = this.containerEl.querySelector<HTMLElement>('.bases-kanban-board');
+		const scrollLeftToRestore = previousBoardEl?.scrollLeft ?? this.boardScrollLeft;
+		this.boardScrollLeft = scrollLeftToRestore;
+
 		this.containerEl.empty();
 
 		// Get grouped data - this uses the Bases groupBy configuration
@@ -88,6 +93,7 @@ export class KanbanView extends BasesView {
 
 		// Render the kanban board
 		const boardEl = this.containerEl.createDiv({ cls: 'bases-kanban-board' });
+		this.trackBoardScroll(boardEl);
 
 		// Initialize drag & drop for this board
 		this.dragDropManager.initBoard(boardEl);
@@ -95,6 +101,29 @@ export class KanbanView extends BasesView {
 		// Render columns in the same order as Bases grouped data
 		groupedData.forEach((group, index) => {
 			this.renderColumn(boardEl, group, index);
+		});
+
+		this.restoreBoardScroll(boardEl, scrollLeftToRestore);
+	}
+
+	private trackBoardScroll(boardEl: HTMLElement): void {
+		boardEl.addEventListener(
+			'scroll',
+			() => {
+				this.boardScrollLeft = boardEl.scrollLeft;
+			},
+			{ passive: true }
+		);
+	}
+
+	private restoreBoardScroll(boardEl: HTMLElement, scrollLeft: number): void {
+		if (scrollLeft <= 0) {
+			return;
+		}
+
+		requestAnimationFrame(() => {
+			boardEl.scrollLeft = scrollLeft;
+			this.boardScrollLeft = boardEl.scrollLeft;
 		});
 	}
 
