@@ -106,6 +106,7 @@ body {
 	overflow: hidden;
 	padding: var(--size-4-2) var(--size-4-3);
 	cursor: grab;
+	flex-shrink: 0;
 	transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
