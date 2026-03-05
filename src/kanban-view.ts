@@ -14,6 +14,7 @@ import {
 	DateValue,
 	ListValue,
 	LinkValue,
+	Menu,
 	TagValue,
 	TFile,
 	ViewOption,
@@ -198,6 +199,21 @@ export class KanbanView extends BasesView {
 
 			evt.preventDefault();
 			void this.app.workspace.openLinkText(filePath, '', evt.ctrlKey || evt.metaKey);
+		});
+
+		cardEl.addEventListener('contextmenu', (evt) => {
+			if (this.dragDropManager.shouldSuppressCardClick()) {
+				evt.preventDefault();
+				return;
+			}
+
+			evt.preventDefault();
+			evt.stopPropagation();
+			const menu = new Menu();
+			const sourcePath = this.app.workspace.getActiveFile()?.path ?? '';
+			if (this.app.workspace.handleLinkContextMenu(menu, filePath, sourcePath)) {
+				menu.showAtMouseEvent(evt);
+			}
 		});
 
 		// Render visible properties from the Properties panel
