@@ -8,6 +8,7 @@ import {
 	Value,
 	Menu,
 	TFile,
+	Keymap,
 	ViewOption,
 	setIcon,
 } from 'obsidian';
@@ -191,14 +192,21 @@ export class TreeView extends BasesView {
 		const filePath = node.entry.file.path;
 
 		// Click to open
-		rowEl.addEventListener('click', (evt) => {
-			if (evt.button !== 0) return;
+		const openNote = (evt: MouseEvent) => {
 			if (this.dragDropManager.shouldSuppressClick()) {
 				evt.preventDefault();
 				return;
 			}
 			evt.preventDefault();
-			void this.app.workspace.openLinkText(filePath, '', evt.ctrlKey || evt.metaKey);
+			void this.app.workspace.openLinkText(filePath, '', Keymap.isModEvent(evt));
+		};
+		rowEl.addEventListener('click', (evt) => {
+			if (evt.button !== 0) return;
+			openNote(evt);
+		});
+		rowEl.addEventListener('auxclick', (evt) => {
+			if (evt.button !== 1) return;
+			openNote(evt);
 		});
 
 		// Context menu

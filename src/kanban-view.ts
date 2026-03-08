@@ -8,6 +8,7 @@ import {
 	NullValue,
 	setIcon,
 	Notice,
+	Keymap,
 	StringValue,
 	NumberValue,
 	BooleanValue,
@@ -195,15 +196,21 @@ export class KanbanView extends BasesView {
 		});
 		link.setAttribute('draggable', 'false');
 
-		cardEl.addEventListener('click', (evt) => {
-			if (evt.button !== 0) return;
+		const openNote = (evt: MouseEvent) => {
 			if (this.dragDropManager.shouldSuppressCardClick()) {
 				evt.preventDefault();
 				return;
 			}
-
 			evt.preventDefault();
-			void this.app.workspace.openLinkText(filePath, '', evt.ctrlKey || evt.metaKey);
+			void this.app.workspace.openLinkText(filePath, '', Keymap.isModEvent(evt));
+		};
+		cardEl.addEventListener('click', (evt) => {
+			if (evt.button !== 0) return;
+			openNote(evt);
+		});
+		cardEl.addEventListener('auxclick', (evt) => {
+			if (evt.button !== 1) return;
+			openNote(evt);
 		});
 
 		cardEl.addEventListener('contextmenu', (evt) => {
