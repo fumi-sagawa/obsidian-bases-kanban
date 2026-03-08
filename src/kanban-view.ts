@@ -12,8 +12,8 @@ import {
 	NumberValue,
 	BooleanValue,
 	DateValue,
-	ListValue,
 	LinkValue,
+	ListValue,
 	Menu,
 	TagValue,
 	TFile,
@@ -21,6 +21,11 @@ import {
 } from 'obsidian';
 import type BasesKanbanPlugin from './main';
 import { DragDropManager } from './drag-drop';
+import {
+	detectGroupByProperty,
+	getFrontmatterValueForGroup,
+	updateGroupByProperty,
+} from './group-utils';
 
 // Constants
 const NO_VALUE_COLUMN = '(No value)';
@@ -90,7 +95,7 @@ export class KanbanView extends BasesView {
 		}
 
 		// Detect the groupBy property from the data (uses Bases groupBy configuration)
-		this.groupByProperty = this.detectGroupByProperty(groupedData);
+		this.groupByProperty = detectGroupByProperty(groupedData, this.allProperties, this.app);
 
 		// Render the kanban board
 		const boardEl = this.containerEl.createDiv({ cls: 'bases-kanban-board' });
@@ -135,7 +140,7 @@ export class KanbanView extends BasesView {
 		const columnName = this.getColumnName(group.key);
 		const isNoValueColumn = group.key === undefined || group.key instanceof NullValue;
 		const columnId = `column-${columnIndex}`;
-		const columnFrontmatterValue = this.getFrontmatterValueForGroup(group, this.groupByProperty);
+		const columnFrontmatterValue = getFrontmatterValueForGroup(group, this.groupByProperty, this.app);
 
 		// Store column name as data attribute for drag & drop
 		columnEl.dataset.columnName = columnName;
@@ -309,139 +314,12 @@ export class KanbanView extends BasesView {
 	 * Handle card being moved to a different column
 	 */
 	private async handleCardMoveToColumn(file: TFile, newColumnValue: unknown): Promise<void> {
-		const groupByProperty = this.getGroupByPropertyFromConfig();
-		if (!groupByProperty) {
+		if (!this.groupByProperty) {
 			new Notice('Could not detect the group by property. Ensure cards have frontmatter for the grouped property.');
 			return;
 		}
 
-		await this.app.fileManager.processFrontMatter(file, (fm) => {
-			if (newColumnValue === null || newColumnValue === undefined) {
-				// Moving to "(No value)" column - remove the property
-				delete fm[groupByProperty];
-			} else {
-				fm[groupByProperty] = this.cloneFrontmatterValue(newColumnValue);
-			}
-		});
-	}
-
-	/**
-	 * Detect the groupBy property by finding which frontmatter property matches the group key values.
-	 * This infers the groupBy from the Bases configuration without requiring separate setup.
-	 */
-	private detectGroupByProperty(groups: BasesEntryGroup[]): string | null {
-		// Find a group with a non-null key and at least one entry
-		const groupWithKey = groups.find(g => g.hasKey() && g.entries.length > 0);
-		if (!groupWithKey || !groupWithKey.key) {
-			return null;
-		}
-
-		const groupKey = groupWithKey.key;
-		const entry = groupWithKey.entries[0];
-		
-		// Access the file's frontmatter directly from the metadata cache
-		const fileCache = this.app.metadataCache.getFileCache(entry.file);
-		const frontmatter = fileCache?.frontmatter;
-		
-		if (frontmatter) {
-			// Check each frontmatter property and compare via Bases Value equality
-			for (const propName of Object.keys(frontmatter)) {
-				// Skip internal properties
-				if (propName === 'position') continue;
-				
-				const propId = `note.${propName}` as BasesPropertyId;
-				const propValue = entry.getValue(propId);
-				if (propValue && this.valuesMatch(propValue, groupKey)) {
-					return propName;
-				}
-			}
-		}
-		
-		// Fallback: check all note properties available in this base
-		for (const propId of this.allProperties) {
-			if (!propId.startsWith('note.')) continue;
-
-			const value = entry.getValue(propId);
-			if (value && this.valuesMatch(value, groupKey)) {
-				return propId.substring(5);
-			}
-		}
-
-		return null;
-	}
-
-	private valuesMatch(a: Value, b: Value): boolean {
-		return Value.equals(a, b) || Value.looseEquals(a, b);
-	}
-
-	private getFrontmatterValueForGroup(group: BasesEntryGroup, groupByProperty: string | null): unknown {
-		if (group.key === undefined || group.key instanceof NullValue) {
-			return null;
-		}
-
-		if (!groupByProperty || group.entries.length === 0) {
-			return this.convertValueToFrontmatter(group.key);
-		}
-
-		const sampleEntry = group.entries[0];
-		const fileCache = this.app.metadataCache.getFileCache(sampleEntry.file);
-		const frontmatter = fileCache?.frontmatter;
-
-		if (frontmatter && Object.prototype.hasOwnProperty.call(frontmatter, groupByProperty)) {
-			return this.cloneFrontmatterValue(frontmatter[groupByProperty]);
-		}
-
-		const propertyValue = sampleEntry.getValue(`note.${groupByProperty}` as BasesPropertyId);
-		if (propertyValue) {
-			return this.convertValueToFrontmatter(propertyValue);
-		}
-
-		return this.convertValueToFrontmatter(group.key);
-	}
-
-	private convertValueToFrontmatter(value: Value): unknown {
-		if (value instanceof NullValue) {
-			return null;
-		}
-		if (value instanceof ListValue) {
-			return value
-				.toString()
-				.split(',')
-				.map((item) => item.trim())
-				.filter((item) => item.length > 0)
-				.map((item) => item.startsWith('#') ? item.substring(1) : item);
-		}
-		if (value instanceof NumberValue) {
-			const parsed = Number(value.toString());
-			return Number.isNaN(parsed) ? value.toString() : parsed;
-		}
-		if (value instanceof BooleanValue) {
-			return value.isTruthy();
-		}
-		return value.toString();
-	}
-
-	private cloneFrontmatterValue(value: unknown): unknown {
-		if (Array.isArray(value)) {
-			return value.map((item) => this.cloneFrontmatterValue(item));
-		}
-
-		if (value !== null && typeof value === 'object') {
-			const cloned: Record<string, unknown> = {};
-			for (const [key, objectValue] of Object.entries(value as Record<string, unknown>)) {
-				cloned[key] = this.cloneFrontmatterValue(objectValue);
-			}
-			return cloned;
-		}
-
-		return value;
-	}
-
-	/**
-	 * Get the groupBy property name (detected from data)
-	 */
-	private getGroupByPropertyFromConfig(): string | null {
-		return this.groupByProperty;
+		await updateGroupByProperty(file, this.groupByProperty, newColumnValue, this.app);
 	}
 
 	/**

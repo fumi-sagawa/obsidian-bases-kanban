@@ -1,5 +1,6 @@
 import { Plugin } from 'obsidian';
 import { KanbanView } from './kanban-view';
+import { TreeView } from './tree-view';
 import { KanbanSettings, DEFAULT_SETTINGS, KanbanSettingTab } from './settings';
 
 export default class BasesKanbanPlugin extends Plugin {
@@ -13,6 +14,13 @@ export default class BasesKanbanPlugin extends Plugin {
 			icon: 'lucide-kanban',
 			factory: (controller, containerEl) => new KanbanView(controller, containerEl, this),
 			options: () => KanbanView.getViewOptions(),
+		});
+
+		this.registerBasesView('tree', {
+			name: 'Tree',
+			icon: 'lucide-list-tree',
+			factory: (controller, containerEl) => new TreeView(controller, containerEl, this),
+			options: () => TreeView.getViewOptions(),
 		});
 
 		this.addSettingTab(new KanbanSettingTab(this.app, this));
