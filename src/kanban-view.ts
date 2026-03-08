@@ -27,6 +27,7 @@ import {
 	getFrontmatterValueForGroup,
 	updateGroupByProperty,
 } from './group-utils';
+import { sortByDependencies } from './dependency-sort';
 
 // Constants
 const NO_VALUE_COLUMN = '(No value)';
@@ -160,8 +161,14 @@ export class KanbanView extends BasesView {
 		// Set up cards container as drop zone
 		this.dragDropManager.setupCardsDropZone(cardsEl, columnId, columnFrontmatterValue);
 
+		// Sort cards by dependencies if configured (fallback to note.depends_on)
+		const depPropId = this.config.getAsPropertyId('dependencyProperty')
+			?? this.getDefaultDepPropId();
+		const sortedEntries = depPropId
+			? sortByDependencies(group.entries, depPropId, this.app)
+			: group.entries;
 		// Render cards
-		group.entries.forEach((entry) => {
+		sortedEntries.forEach((entry) => {
 			this.renderCard(cardsEl, entry, columnName, columnId, columnFrontmatterValue);
 		});
 	}
@@ -315,6 +322,11 @@ export class KanbanView extends BasesView {
 		return value.toString();
 	}
 
+	private getDefaultDepPropId(): BasesPropertyId | null {
+		const fallback = 'note.depends_on' as BasesPropertyId;
+		return this.allProperties.includes(fallback) ? fallback : null;
+	}
+
 	// ==================== Drag & Drop Callbacks ====================
 
 	/**
@@ -329,10 +341,14 @@ export class KanbanView extends BasesView {
 		await updateGroupByProperty(file, this.groupByProperty, newColumnValue, this.app);
 	}
 
-	/**
-	 * No custom view options.
-	 */
 	static getViewOptions(): ViewOption[] {
-		return [];
+		return [
+			{
+				type: 'property',
+				key: 'dependencyProperty',
+				displayName: 'Dependency property',
+				default: 'note.depends_on',
+			} as ViewOption,
+		];
 	}
 }

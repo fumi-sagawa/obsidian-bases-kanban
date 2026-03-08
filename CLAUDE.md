@@ -60,6 +60,7 @@ npm run build
       drag-drop.ts       # Kanban drag & drop manager
       tree-drag-drop.ts  # Tree drag & drop manager
       group-utils.ts     # Shared group utilities (detectGroupByProperty, etc.)
+      dependency-sort.ts # Stable topological sort for dependency-based ordering
     ```
 -   **Do not commit build artifacts**: Never commit `node_modules/`, `main.js`, or other generated files to version control.
 -   Keep the plugin small. Avoid large dependencies. Prefer browser-compatible packages.
@@ -210,6 +211,7 @@ When implementing `BasesView`:
 -   **Kanban** (`kanban-view.ts`): Cards in columns grouped by a property. Uses `drag-drop.ts`.
 -   **Tree** (`tree-view.ts`): Hierarchical tree based on parent wikilinks. Uses `tree-data.ts` for building the tree and `tree-drag-drop.ts` for drag & drop.
 -   Both views share `group-utils.ts` for detecting groupBy property, getting frontmatter values, and updating properties.
+-   Both views share `dependency-sort.ts` for dependency-based topological sorting.
 
 ### Key patterns
 
@@ -217,6 +219,8 @@ When implementing `BasesView`:
 -   **Wikilink resolution**: Use regex `/^\[\[([^\]|]+)/` to extract link path, then `app.metadataCache.getFirstLinkpathDest()` to resolve to `TFile`
 -   **Frontmatter updates**: Always use `app.fileManager.processFrontMatter()`, never parse YAML manually
 -   **Drag & drop**: Each view has its own D&D manager class with callbacks for data updates
+-   **Dependency sorting**: Both views apply stable topological sort (Kahn's algorithm) via `sortByDependencies()` from `dependency-sort.ts`. The sort uses a `depends_on` wikilink property to order entries so prerequisites appear before dependents. It falls back to `note.depends_on` if available in `allProperties` when the view option is not explicitly configured.
+-   **ViewOption `default` caveat**: The `default` field on `PropertyOption` only applies to newly created views. For existing views, the fallback logic in `getDefaultDepPropId()` checks `allProperties` instead.
 
 ## Common tasks
 

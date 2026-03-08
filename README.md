@@ -12,6 +12,7 @@ Requires [Obsidian 1.10.6](https://obsidian.md/changelog/2025-11-25-desktop-v1.1
 -   **Drag and drop cards** between columns to update the groupBy property
 -   **Click cards** to open the corresponding note
 -   **Card properties** displayed based on Bases "Properties" configuration
+-   **Dependency-based sorting** within columns using a `depends_on` wikilink property
 
 ### Tree view
 
@@ -20,6 +21,7 @@ Requires [Obsidian 1.10.6](https://obsidian.md/changelog/2025-11-25-desktop-v1.1
 -   **Drag and drop** to reparent nodes (drop on a node to make it a child, drop on group header or empty area to make it a root)
 -   **Group support** with Bases "Group by" setting; cross-group drag and drop updates the groupBy property automatically
 -   **Configure parent property** via View options in Bases
+-   **Dependency-based sorting** of sibling nodes using a `depends_on` wikilink property
 
 ## Installation
 
@@ -54,6 +56,40 @@ npm run build
 4. Ensure your notes have a parent property with a wikilink value (e.g., `parent: "[[Parent Task]]"`)
 5. Optionally configure **Group by** to organize the tree into sections
 
+### Dependency sorting
+
+Both views support automatic sorting based on task dependencies. If a note has a `depends_on` property with a wikilink to another note, the dependency will appear above the dependent in the list.
+
+Add a `depends_on` property to your note's frontmatter:
+
+```yaml
+---
+status: todo
+depends_on: "[[Setup Database]]"
+---
+```
+
+Multiple dependencies are also supported:
+
+```yaml
+---
+depends_on: "[[Task A]], [[Task B]]"
+---
+```
+
+**How it works:**
+
+-   A stable topological sort (Kahn's algorithm) is applied within each kanban column or tree sibling group
+-   Tasks with no dependencies appear first
+-   Tasks that depend on other tasks appear after their dependencies
+-   Circular dependencies are handled gracefully (placed at the end in original order)
+-   Tasks with no dependency relationship between them preserve the Bases sort order (e.g., by due date)
+
+**Configuration:**
+
+-   The sort activates automatically when a `depends_on` property exists in the Base
+-   You can also configure which property to use via the **Dependency property** option in the view settings
+
 ### Drag and drop
 
 | View   | Action                           | Effect                                             |
@@ -69,6 +105,7 @@ The plugin uses the Bases framework for data:
 
 -   **Kanban**: Column grouping uses the Bases "Group by" setting. Card properties displayed use the Bases "Properties" configuration.
 -   **Tree**: Hierarchy is built from a configurable parent property (wikilinks). Nodes without a parent or with an empty parent become root nodes. Circular references are detected and promoted to root.
+-   **Dependency sorting**: Both views apply a stable topological sort using the `depends_on` wikilink property. Dependencies are resolved within each column (kanban) or sibling group (tree). The sort preserves the Bases sort order for unrelated tasks.
 
 When you drag and drop, the plugin updates the note's frontmatter via `processFrontMatter()`.
 

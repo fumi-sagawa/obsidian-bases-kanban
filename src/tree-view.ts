@@ -20,6 +20,7 @@ import {
 	getFrontmatterValueForGroup,
 	updateGroupByProperty,
 } from './group-utils';
+import { sortByDependencies } from './dependency-sort';
 
 const NO_VALUE_GROUP = '(No value)';
 
@@ -98,9 +99,14 @@ export class TreeView extends BasesView {
 				return;
 			}
 			const roots = buildTree(entries, parentPropId, this.app);
+			const depPropId = this.config.getAsPropertyId('dependencyProperty')
+				?? this.getDefaultDepPropId();
+			const sortedRoots = depPropId
+				? this.sortTreeByDependencies(roots, depPropId)
+				: roots;
 			const listEl = this.containerEl.createDiv({ cls: 'bases-tree-list' });
 			this.dragDropManager.initList(listEl, null);
-			for (const node of roots) {
+			for (const node of sortedRoots) {
 				this.renderNode(listEl, node, null);
 			}
 		}
@@ -142,10 +148,15 @@ export class TreeView extends BasesView {
 
 			// Build tree within this group
 			const roots = buildTree(group.entries, parentPropId, this.app);
+			const depPropId = this.config.getAsPropertyId('dependencyProperty')
+				?? this.getDefaultDepPropId();
+			const sortedRoots = depPropId
+				? this.sortTreeByDependencies(roots, depPropId)
+				: roots;
 			const listEl = sectionEl.createDiv({ cls: 'bases-tree-list' });
 			this.dragDropManager.initList(listEl, groupId);
 
-			for (const node of roots) {
+			for (const node of sortedRoots) {
 				this.renderNode(listEl, node, groupId);
 			}
 		}
@@ -291,12 +302,43 @@ export class TreeView extends BasesView {
 		}
 	}
 
+	private getDefaultDepPropId(): BasesPropertyId | null {
+		const fallback = 'note.depends_on' as BasesPropertyId;
+		return this.allProperties.includes(fallback) ? fallback : null;
+	}
+
+	/**
+	 * Recursively sort siblings (children of the same parent) by dependencies.
+	 */
+	private sortTreeByDependencies(nodes: TreeNode[], depPropId: BasesPropertyId): TreeNode[] {
+		const entries = nodes.map(n => n.entry);
+		const sorted = sortByDependencies(entries, depPropId, this.app);
+
+		const pathToNode = new Map(nodes.map(n => [n.entry.file.path, n]));
+		const sortedNodes = sorted.map(e => pathToNode.get(e.file.path)!);
+
+		for (const node of sortedNodes) {
+			if (node.children.length > 1) {
+				node.children = this.sortTreeByDependencies(node.children, depPropId);
+			}
+		}
+
+		return sortedNodes;
+	}
+
 	static getViewOptions(): ViewOption[] {
 		return [
 			{
 				type: 'property',
 				key: 'parentProperty',
 				displayName: 'Parent property',
+				default: 'note.parent',
+			} as ViewOption,
+			{
+				type: 'property',
+				key: 'dependencyProperty',
+				displayName: 'Dependency property',
+				default: 'note.depends_on',
 			} as ViewOption,
 		];
 	}
