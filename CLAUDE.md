@@ -1,11 +1,9 @@
-## Kanban view for Obsidian Bases
+## Custom views for Obsidian Bases
 
-Adds a kanban layout to [Obsidian Bases](https://help.obsidian.md/bases) so you can display notes as cards organized in columns.
+Adds kanban and tree views to [Obsidian Bases](https://help.obsidian.md/bases).
 
--   Display notes as cards grouped by a property value
--   Configure which property defines the columns (e.g., status, priority)
--   Customize card title and description properties
--   Click cards to open the corresponding note
+-   **Kanban view**: Display notes as cards grouped by a property value with drag & drop between columns
+-   **Tree view**: Display notes in a hierarchical tree based on a parent property (wikilinks) with drag & drop reparenting
 
 ## Project overview
 
@@ -51,22 +49,17 @@ npm run build
 
 -   **Organize code into multiple files**: Split functionality across separate modules rather than putting everything in `main.ts`.
 -   Source lives in `src/`. Keep `main.ts` small and focused on plugin lifecycle (loading, unloading, registering commands).
--   **Example file structure**:
+-   **File structure**:
     ```
     src/
-      main.ts           # Plugin entry point, lifecycle management
-      settings.ts       # Settings interface and defaults
-      kanban-view.ts    # BasesView implementation for kanban
-      commands/         # Command implementations
-        command1.ts
-        command2.ts
-      ui/              # UI components, modals, views
-        modal.ts
-        view.ts
-      utils/           # Utility functions, helpers
-        helpers.ts
-        constants.ts
-      types.ts         # TypeScript interfaces and types
+      main.ts            # Plugin entry point, lifecycle management
+      settings.ts        # Settings interface and defaults
+      kanban-view.ts     # BasesView implementation for kanban
+      tree-view.ts       # BasesView implementation for tree
+      tree-data.ts       # Tree building algorithm (flat entries → hierarchy)
+      drag-drop.ts       # Kanban drag & drop manager
+      tree-drag-drop.ts  # Tree drag & drop manager
+      group-utils.ts     # Shared group utilities (detectGroupByProperty, etc.)
     ```
 -   **Do not commit build artifacts**: Never commit `node_modules/`, `main.js`, or other generated files to version control.
 -   Keep the plugin small. Avoid large dependencies. Prefer browser-compatible packages.
@@ -206,10 +199,24 @@ When implementing `BasesView`:
 
 -   Extend `BasesView` class from 'obsidian'
 -   Implement `onDataUpdated()` to react to data changes
--   Implement static `getViewOptions()` to expose configuration options
--   Use `this.data` to access query results
--   Use `this.config` to access view configuration
+-   Implement static `getViewOptions()` to expose configuration options (`ViewOption` with `type: 'property'`, using `key` and `displayName` fields)
+-   Use `this.data` to access query results (`this.data.groupedData` for grouped entries, `this.data.data` for flat entries)
+-   Use `this.config` to access view configuration (e.g., `this.config.getAsPropertyId('parentProperty')`)
+-   Use `this.allProperties` to access available property IDs
 -   Register the view with `this.registerBasesView()` in the plugin
+
+### Current views
+
+-   **Kanban** (`kanban-view.ts`): Cards in columns grouped by a property. Uses `drag-drop.ts`.
+-   **Tree** (`tree-view.ts`): Hierarchical tree based on parent wikilinks. Uses `tree-data.ts` for building the tree and `tree-drag-drop.ts` for drag & drop.
+-   Both views share `group-utils.ts` for detecting groupBy property, getting frontmatter values, and updating properties.
+
+### Key patterns
+
+-   **Property ID format**: Frontmatter properties use `note.propertyName` prefix (e.g., `note.status`, `note.parent`)
+-   **Wikilink resolution**: Use regex `/^\[\[([^\]|]+)/` to extract link path, then `app.metadataCache.getFirstLinkpathDest()` to resolve to `TFile`
+-   **Frontmatter updates**: Always use `app.fileManager.processFrontMatter()`, never parse YAML manually
+-   **Drag & drop**: Each view has its own D&D manager class with callbacks for data updates
 
 ## Common tasks
 
